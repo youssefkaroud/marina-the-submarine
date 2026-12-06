@@ -10,7 +10,7 @@
 | `module/m1-youssefkaroud` | M1 — Youssef Karoud |
 | `module/m2-hazem-ben-ali` | M2 — Hazem Ben Ali |
 | `module/m3-mouadh-chebbi` | M3 — Mouadh Chebbi |
-| `module/m4-mohamed-aziz-bejawi` | M4 — Mohamed Aziz Bejawi |
+| `module/m4-aziz2311` | M4 — Mohamed Aziz Bejawi (`@aziz2311`) |
 | `integration/bridges-youssefkaroud` | MQTT bridge code — Youssef Karoud |
 | `wokwi/youssefkaroud` | Wokwi code skeleton — Youssef Karoud |
 
