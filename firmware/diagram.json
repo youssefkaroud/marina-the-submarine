@@ -1,0 +1,372 @@
+{
+  "version": 1,
+  "author": "Submarine IoT - Team 4",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-text",
+      "id": "titre",
+      "top": 20,
+      "left": 60,
+      "attrs": {
+        "text": "SUBMARINE IoT — sensors are arranged as on a real submarine: sonar at the bow, inertia at the mast, pressure at the keel, temperature on the hull, actuators at the stern"
+      }
+    },
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 250,
+      "left": 420,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lblProue",
+      "top": 95,
+      "left": 90,
+      "attrs": {
+        "text": "BOW — MODULE 1: HC-SR04 sonar"
+      }
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "sonar",
+      "top": 120,
+      "left": 100,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rEchoHaut",
+      "top": 150,
+      "left": 320,
+      "attrs": {
+        "value": "1000"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rEchoBas",
+      "top": 220,
+      "left": 320,
+      "attrs": {
+        "value": "2200"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lblDiviseur",
+      "top": 175,
+      "left": 250,
+      "attrs": {
+        "text": "1k/2k divider: ECHO is 5 V; the ESP32 is not 5 V tolerant"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lblMat",
+      "top": 55,
+      "left": 780,
+      "attrs": {
+        "text": "MAST — MODULE 2: MPU6050 attitude + QMC5883L heading, shared I²C bus D21/D22"
+      }
+    },
+    {
+      "type": "wokwi-mpu6050",
+      "id": "mpu",
+      "top": 80,
+      "left": 800,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lblQuille",
+      "top": 500,
+      "left": 700,
+      "attrs": {
+        "text": "KEEL — MODULE 3: depth / pressure (GPIO 34 / 35)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lblMaquette",
+      "top": 620,
+      "left": 700,
+      "attrs": {
+        "text": "MODULE 3: M3-CaptoProf, custom Wokwi I²C chip at 0x48 — 0–300 m, density and surface controls. D34/D35 remain free"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lblCoque",
+      "top": 500,
+      "left": 990,
+      "attrs": {
+        "text": "HULL — MODULE 4: NTC temperature (GPIO 32)"
+      }
+    },
+    {
+      "type": "wokwi-ntc-temperature-sensor",
+      "id": "ntc",
+      "top": 530,
+      "left": 1000,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lblPoupe",
+      "top": 440,
+      "left": 70,
+      "attrs": {
+        "text": "STERN — MODULE 1: rudder, dive planes and alarm"
+      }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servoSafran",
+      "top": 470,
+      "left": 70,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servoPlongee",
+      "top": 470,
+      "left": 240,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": 490,
+      "left": 400,
+      "attrs": {
+        "volume": "0.5"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteMag",
+      "top": 155,
+      "left": 790,
+      "attrs": {
+        "text": "Shared I²C bus D21/D22: MPU6050 0x68, QMC5883L 0x0D (not simulated), M3-CaptoProf 0x48 — no address conflicts"
+      }
+    },
+    {
+      "type": "chip-m3-ads",
+      "id": "capteurM3",
+      "top": 205,
+      "left": 610,
+      "attrs": {
+        "profondeurSimuleeM": "0",
+        "vitesseMps": "0",
+        "densiteKgM3": "1025",
+        "pressionSurfaceHpa": "1013.25"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "sonar:VCC",
+      "esp:VIN",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "sonar:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "sonar:TRIG",
+      "esp:D5",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "sonar:ECHO",
+      "rEchoHaut:1",
+      "orange",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "rEchoHaut:2",
+      "esp:D18",
+      "orange",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "esp:D18",
+      "rEchoBas:1",
+      "orange",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "rEchoBas:2",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "servoSafran:V+",
+      "esp:VIN",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "servoSafran:GND",
+      "esp:GND.2",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "servoSafran:PWM",
+      "esp:D14",
+      "yellow",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "servoPlongee:V+",
+      "esp:VIN",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "servoPlongee:GND",
+      "esp:GND.2",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "servoPlongee:PWM",
+      "esp:D27",
+      "yellow",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "buzzer:2",
+      "esp:D25",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "buzzer:1",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "mpu:VCC",
+      "esp:3V3",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "mpu:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "mpu:SCL",
+      "esp:D22",
+      "blue",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "mpu:SDA",
+      "esp:D21",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "ntc:VCC",
+      "esp:3V3",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "ntc:GND",
+      "esp:GND.2",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "ntc:OUT",
+      "esp:D32",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "capteurM3:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "capteurM3:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "capteurM3:SCL",
+      "esp:D22",
+      "blue",
+      []
+    ],
+    [
+      "capteurM3:SDA",
+      "esp:D21",
+      "green",
+      []
+    ]
+  ],
+  "dependencies": {}
+}

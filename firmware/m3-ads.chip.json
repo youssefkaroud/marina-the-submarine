@@ -1,0 +1,44 @@
+{
+  "name": "M3-CaptoProf — simulation",
+  "author": "Team 4",
+  "pins": [
+    "VCC",
+    "GND",
+    "SCL",
+    "SDA"
+  ],
+  "controls": [
+    {
+      "id": "profondeurSimuleeM",
+      "label": "Target depth (m)",
+      "type": "range",
+      "min": 0,
+      "max": 300,
+      "step": 0.1
+    },
+    {
+      "id": "vitesseMps",
+      "label": "Vertical speed (m/s): 0 = instantaneous",
+      "type": "range",
+      "min": 0,
+      "max": 20,
+      "step": 0.1
+    },
+    {
+      "id": "densiteKgM3",
+      "label": "Water density (kg/m³)",
+      "type": "range",
+      "min": 950,
+      "max": 1100,
+      "step": 1
+    },
+    {
+      "id": "pressionSurfaceHpa",
+      "label": "Surface pressure (hPa)",
+      "type": "range",
+      "min": 900,
+      "max": 1100,
+      "step": 0.25
+    }
+  ]
+}

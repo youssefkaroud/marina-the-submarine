@@ -1,0 +1,8 @@
+# Wokwi Library List
+# See https://docs.wokwi.com/guides/libraries
+
+PubSubClient
+ESP32Servo
+Adafruit MPU6050
+Adafruit Unified Sensor
+QMC5883LCompass

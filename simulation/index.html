@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Submarine IoT — ROV Simulator · Ocean</title>
+<style>
+    :root{
+      --bg:#011018; --panel:rgba(2,18,27,.92); --line:rgba(0,200,220,.24);
+      --cyan:#00c8e8; --text:#d0eaf4; --muted:#5a7a8a; --ok:#00e090; --warn:#e0c060; --alert:#ff5555;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+      font-family:'Segoe UI',system-ui,Arial,sans-serif}
+    #scene-canvas{position:fixed;inset:0;display:block}
+    #env-vignette{position:fixed;inset:0;pointer-events:none;z-index:5;
+      background:radial-gradient(ellipse at center,transparent 42%,rgba(0,3,8,.66) 100%)}
+    #boot-error{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;
+      background:rgba(0,8,16,.94);color:#ffb0b0;font-size:14px;padding:24px;text-align:center;line-height:1.5}
+    #boot-error.show{display:flex;flex-direction:column;gap:12px}
+    #boot-error code{background:#0a2030;padding:8px 12px;border-radius:6px;color:var(--cyan);font-size:12px}
+    #loading{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;gap:14px;
+      align-items:center;justify-content:center;background:rgba(1,12,20,.9);transition:opacity .5s}
+    #loading.hidden{opacity:0;pointer-events:none}
+    .spinner{width:38px;height:38px;border:3px solid rgba(0,200,220,.2);border-top-color:var(--cyan);
+      border-radius:50%;animation:spin 1s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    #loading p{font-size:12px;color:var(--muted);letter-spacing:.5px}
+
+    #hud{position:absolute;top:10px;left:10px;z-index:20;width:340px;max-width:calc(100vw - 20px);
+      max-height:calc(100vh - 20px);display:flex;flex-direction:column;
+      background:linear-gradient(165deg,rgba(1,16,24,.94),rgba(0,10,18,.9));
+      backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+      border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.6);overflow:hidden}
+    #hud-header{padding:10px 14px 8px;background:linear-gradient(90deg,rgba(0,120,150,.2),transparent);
+      border-bottom:1px solid rgba(0,160,190,.15);display:flex;justify-content:space-between;align-items:center;gap:6px}
+    #hud-header h2{font-size:13px;font-weight:600;color:var(--cyan);letter-spacing:.3px}
+    .badge{font-size:9.5px;padding:2px 6px;border-radius:3px;background:rgba(0,200,220,.12);
+      color:var(--cyan);border:1px solid rgba(0,200,220,.22);white-space:nowrap}
+    .badge.demo{background:rgba(255,180,0,.14);color:#ffb400;border-color:rgba(255,180,0,.3)}
+    .badge.stale{background:rgba(255,80,80,.12);color:#ff8888;border-color:rgba(255,80,80,.28)}
+    #hud-body{padding:9px 12px 12px;overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:#0090a8 transparent}
+    #hud-body::-webkit-scrollbar{width:3px}
+    #hud-body::-webkit-scrollbar-thumb{background:#0090a8;border-radius:2px}
+    #status,#model-status{font-size:10.5px;color:var(--warn);display:flex;align-items:center;gap:6px;margin-bottom:3px}
+    #model-status{display:block;line-height:1.35}
+    #env-status-led{width:7px;height:7px;border-radius:50%;background:#3a3a3a;flex-shrink:0;transition:all .25s}
+    #env-status-led.live{background:var(--ok);box-shadow:0 0 8px var(--ok);animation:env-pulse 1.4s infinite}
+    .sensor-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 6px;margin:7px 0 6px}
+    .sensor{font-size:11px;padding:5px 7px;background:rgba(0,25,40,.5);border-radius:5px;
+      border:1px solid rgba(0,140,170,.1);line-height:1.25}
+    .sensor span{font-weight:600;font-family:ui-monospace,monospace;font-size:11px}
+    .sensor .age{display:block;font-size:9px;font-weight:400;color:var(--muted);margin-top:1px}
+    .sensor .age.stale{color:#b07050}
+    .active{color:var(--ok)} .alert{color:var(--alert);font-weight:700}
+    .stub{color:#507080;font-weight:400} .stale-val{color:#d09060}
+
+    .section-title{font-size:9.5px;letter-spacing:1.2px;color:var(--muted);text-transform:uppercase;
+      margin:8px 0 4px;display:flex;justify-content:space-between;align-items:center}
+    .reader{background:rgba(0,18,30,.6);border:1px solid rgba(0,150,180,.16);border-radius:8px;padding:7px 9px;margin-bottom:6px}
+    .reader-top{display:flex;align-items:baseline;gap:8px}
+    .reader-led{width:9px;height:9px;border-radius:50%;background:#33424a;align-self:center;flex-shrink:0}
+    .reader-led.live{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+    .reader-led.alert{background:var(--alert);box-shadow:0 0 8px var(--alert);animation:env-blink .5s infinite}
+    #reader-distance{font-family:ui-monospace,monospace;font-size:26px;font-weight:700;color:var(--text);line-height:1}
+    .reader-unit{font-size:11px;color:var(--muted)}
+    .reader-state{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.5px}
+    #reader-threshold{font-size:9px;color:var(--muted);margin-top:3px}
+    #sonar-reader{display:block;width:100%;height:52px;margin-top:4px}
+    #env-sonar-labels{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin:5px 0 2px}
+    #env-sonar-bar{height:10px;background:#051018;border-radius:4px;overflow:hidden;
+      border:1px solid rgba(0,150,180,.15);margin-bottom:4px;position:relative}
+    #env-sonar-bar>span{display:block;height:100%;width:0;border-radius:4px;
+      background:linear-gradient(90deg,#00a870,#00e090);transition:width .12s ease,background .2s}
+    #env-sonar-bar.warn>span{background:linear-gradient(90deg,#b07000,#f0a000)}
+    #env-sonar-bar.alert>span{background:linear-gradient(90deg,#b01515,#f03535);animation:env-blink .5s infinite}
+    #env-sonar-chart{display:block;width:100%;height:64px;background:rgba(0,6,12,.5);
+      border-radius:5px;border:1px solid rgba(0,130,160,.12);margin-bottom:5px}
+    #env-alert{display:none;background:linear-gradient(90deg,#c01515,#801010);color:#fff;font-weight:700;
+      font-size:11px;padding:5px 8px;border-radius:5px;text-align:center;letter-spacing:1px;margin-bottom:5px;animation:env-blink .55s infinite}
+    #env-alert.show{display:block}
+    .horizon-wrap{margin:6px 0 5px;background:rgba(0,15,28,.45);border-radius:6px;
+      border:1px solid rgba(0,130,160,.1);padding:5px 7px}
+    .horizon-label{font-size:9.5px;color:var(--muted);margin-bottom:3px}
+    .tilt-badge{font-size:8.5px;letter-spacing:.4px;color:#8fd6ff;
+      background:rgba(0,90,120,.28);border:1px solid rgba(0,180,220,.28);
+      border-radius:3px;padding:1px 5px;margin-top:3px;text-align:center}
+    .tilt-badge[hidden]{display:none}
+    #horizon-canvas{display:block;width:100%;height:42px;border-radius:3px}
+    
+    .modules-actifs{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;
+      margin:0 0 6px;font-size:9.5px;line-height:1.4}
+    .modules-actifs .ma-titre{color:var(--muted);letter-spacing:.3px}
+    .ma-puce{display:inline-flex;align-items:center;gap:2px;padding:0 4px;
+      border-radius:3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .ma-puce.vivant{background:rgba(0,120,90,.3);color:#7fe8b0;
+      border:1px solid rgba(0,200,140,.3)}
+    .ma-puce.muet{background:rgba(90,30,30,.25);color:#c98f8f;
+      border:1px solid rgba(180,80,80,.25)}
+    .ma-puce.inconnu{background:rgba(60,70,80,.3);color:#9fb0bc;
+      border:1px solid rgba(120,140,150,.25)}
+    
+    .cap-relatif{display:flex;align-items:center;gap:8px;margin-top:4px;
+      padding:4px 6px;background:rgba(0,15,28,.45);border-radius:5px;
+      border:1px solid rgba(0,130,160,.1)}
+    .cap-relatif[hidden]{display:none}
+    #cap-relatif-canvas{width:56px;height:56px;flex:0 0 auto}
+    .cap-relatif-txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+    #cap-relatif-val{font-family:ui-monospace,monospace;font-size:14px;font-weight:600;
+      color:var(--cyan);font-variant-numeric:tabular-nums}
+    #cap-relatif-note{font-size:8.5px;color:var(--muted);line-height:1.35}
+    #cap-relatif-zero{align-self:flex-start;margin-top:2px;font-size:9px;padding:1px 6px;
+      background:rgba(0,60,80,.5);color:#bfeaf6;border:1px solid rgba(0,160,190,.3);
+      border-radius:3px;cursor:pointer}
+    #cap-relatif-zero:hover{background:rgba(0,90,120,.6)}
+    .controls-section{margin-top:5px;padding-top:7px;border-top:1px solid rgba(0,130,160,.1)}
+    label{font-size:11.5px;display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+    input[type=range]{width:100%;margin-top:6px;accent-color:#00a8c8;height:4px}
+    input[type=checkbox]{width:13px;height:13px;accent-color:#00a8c8}
+    select,input[type=file]{font-size:10.5px;background:rgba(0,30,48,.6);color:var(--text);
+      border:1px solid rgba(0,140,170,.25);border-radius:4px;padding:3px 5px;width:100%}
+    small{display:block;margin-top:6px;font-size:9.5px;color:var(--muted);line-height:1.35}
+    .quality-row,.btn-row{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+    .quality-row button,.btn-row button,.mini-btn{flex:1;font-size:10px;padding:4px 6px;border-radius:3px;
+      border:1px solid rgba(0,140,170,.2);background:rgba(0,30,48,.4);color:#80a8b8;cursor:pointer;white-space:nowrap}
+    .quality-row button.active{background:rgba(0,160,200,.18);color:var(--cyan);border-color:rgba(0,200,220,.4)}
+    .btn-row button:hover,.quality-row button:hover,.mini-btn:hover{border-color:rgba(0,200,220,.35);color:var(--cyan)}
+    #btn-exit-demo{display:none;margin-top:6px;width:100%;color:#ffb400;border-color:rgba(255,180,0,.3)}
+    #help-keys{margin-top:6px;font-size:9.5px;color:#3a6070;line-height:1.5;
+      background:rgba(0,20,32,.4);padding:5px 7px;border-radius:4px}
+    kbd{display:inline-block;background:rgba(0,60,80,.5);border:1px solid rgba(0,140,170,.25);
+      border-radius:2px;padding:0 3px;font-size:9px;color:#80c0d0}
+    .note{font-size:9px;color:#40606e;line-height:1.35;margin-top:6px;font-style:italic}
+    @keyframes env-pulse{0%,100%{opacity:1}50%{opacity:.28}}
+    @keyframes env-blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+    #top-right{position:absolute;top:10px;right:10px;z-index:25;display:flex;gap:6px}
+    #top-right button{font-size:11px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);
+      background:var(--panel);color:var(--cyan);cursor:pointer;backdrop-filter:blur(10px)}
+    #advanced{position:absolute;top:52px;right:10px;z-index:30;width:320px;max-width:calc(100vw - 20px);
+      max-height:calc(100vh - 70px);overflow-y:auto;background:var(--panel);backdrop-filter:blur(16px);
+      border:1px solid var(--line);border-radius:12px;padding:12px;display:none;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+    #advanced.open{display:block}
+    #advanced h3{font-size:12px;color:var(--cyan);margin-bottom:8px;display:flex;justify-content:space-between}
+    #advanced h3 button{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px}
+    .adv-group{border-top:1px solid rgba(0,130,160,.12);padding-top:8px;margin-top:8px}
+    .adv-group:first-of-type{border-top:none;margin-top:0;padding-top:0}
+    .adv-group .section-title{margin-top:0}
+    .adv-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0;font-size:11px}
+    .adv-row label{flex:1}
+    .adv-row output{font-family:ui-monospace,monospace;font-size:10px;color:var(--cyan);min-width:42px;text-align:right}
+    .adv-slider{margin:2px 0 8px}
+    .preset-row{display:flex;gap:4px;margin:4px 0 8px}
+    .preset-row button{flex:1;font-size:9.5px;padding:4px;border-radius:3px;border:1px solid rgba(0,140,170,.2);
+      background:rgba(0,30,48,.4);color:#80a8b8;cursor:pointer}
+    .preset-row button:hover{color:var(--cyan);border-color:rgba(0,200,220,.35)}
+    #vsync-info{font-size:9px;color:var(--muted);margin-top:6px;font-family:ui-monospace,monospace}
+    #fps-counter{position:absolute;bottom:8px;right:10px;z-index:15;font-size:10px;font-family:ui-monospace,monospace;
+      color:rgba(0,200,220,.6);background:rgba(0,8,16,.5);padding:3px 7px;border-radius:4px;display:none}
+    #fps-counter.show{display:block}
+    #bottom-note{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:15;
+      font-size:9.5px;color:rgba(120,170,190,.55);background:rgba(0,8,16,.4);padding:3px 10px;border-radius:4px;
+      pointer-events:none;white-space:nowrap}
+
+    .source-row{display:flex;gap:4px;margin:6px 0}
+    .source-row button{flex:1;font-size:10px;padding:6px 4px;border-radius:5px;border:1px solid rgba(0,140,170,.25);background:rgba(0,30,48,.45);color:#80a8b8;cursor:pointer}
+    .source-row button.active{background:rgba(0,160,200,.2);color:var(--cyan);border-color:rgba(0,200,220,.5);font-weight:600}
+    .source-note{font-size:9.5px;color:var(--muted);line-height:1.35;margin:2px 0 6px}
+    #target-label{font-size:10.5px;color:var(--cyan);margin-top:4px;min-height:14px;font-family:ui-monospace,monospace}
+    #real-sonar-monitor{font-size:9.5px;color:var(--muted);margin-top:4px}
+    .nav-pad{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0}
+    .nav-pad button{font-size:10px;padding:6px 2px;border-radius:4px;border:1px solid rgba(0,140,170,.25);background:rgba(0,30,48,.5);color:#9fc8d8;cursor:pointer;user-select:none;touch-action:none}
+    .nav-pad button:active,.nav-pad button.held{background:rgba(0,160,200,.25);color:var(--cyan)}
+    #nav-state{font-size:9.5px;color:var(--muted);font-family:ui-monospace,monospace;margin-top:4px}
+    .bench{background:rgba(24,17,0,.4);border:1px solid rgba(255,180,0,.2);border-radius:6px;padding:7px 8px;margin:7px 0}
+    .bench .section-title{color:#c79a3a;margin-top:0}
+    .bench-note{font-size:9px;color:#9a8a5a;line-height:1.35;margin:4px 0 6px;font-style:italic}
+    .bench-row select{flex:1;min-width:0;font-size:10.5px;background:rgba(0,30,48,.6);color:var(--text);border:1px solid rgba(0,150,180,.25);border-radius:3px;padding:3px}
+    .diag-age{font-size:9px;color:#7fa8b8;font-weight:400;font-style:normal}
+    .diag-row{display:flex;justify-content:space-between;gap:6px;font-size:10px;padding:2px 0;border-bottom:1px dotted rgba(0,150,180,.14)}
+    .diag-row span{color:#9fb6c0}
+    .diag-row b{color:var(--cyan);font-weight:600}
+    .diag-empty{font-size:10px;color:#8a7a4a;font-style:italic;padding:4px 0}
+    .bench code{font-size:9px;color:#9fd8e8;background:rgba(0,40,60,.5);padding:0 3px;border-radius:2px}
+    .bench-row{display:flex;align-items:center;gap:4px;margin:4px 0}
+    .bench-row>label{flex:0 0 72px;font-size:10px;color:#b0a070;cursor:default}
+    .bench-row input[type=number]{flex:1;min-width:0;font-size:10.5px;background:rgba(0,30,48,.6);color:var(--text);
+      border:1px solid rgba(0,140,170,.25);border-radius:4px;padding:3px 5px;font-family:ui-monospace,monospace}
+    .bench-row .mini-btn{flex:0 0 auto;font-size:9.5px;padding:3px 6px}
+    .bench-geo{display:flex;gap:3px;flex:1;min-width:0}
+    .bench-geo input{flex:1;min-width:0}
+    .bench-actions{display:flex;gap:4px;margin-top:6px}
+    .bench-actions .mini-btn{font-size:9.5px}
+    #drop-overlay{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(0,20,30,.75);border:3px dashed var(--cyan);color:var(--cyan);font-size:18px;pointer-events:none}
+    #drop-overlay.show{display:flex}
+    #import-status{font-size:10px;line-height:1.4;margin-top:6px;color:var(--muted)}
+    #import-status.ok{color:var(--ok)} #import-status.err{color:#ff8080} #import-status.warn{color:var(--warn)}
+    .model-row{display:flex;gap:4px;margin-top:6px}
+    .model-row select,.model-row button{flex:1;font-size:10px;padding:4px;border-radius:4px;border:1px solid rgba(0,140,170,.25);background:rgba(0,30,48,.5);color:var(--text)}
+    
+    .tabs{display:flex;gap:3px;flex-wrap:wrap;margin:2px 0 10px}
+    .tab-btn{flex:1;font-size:10px;padding:5px 4px;border-radius:4px;border:1px solid rgba(0,140,170,.22);background:rgba(0,30,48,.4);color:#80a8b8;cursor:pointer;white-space:nowrap}
+    .tab-btn.active{background:rgba(0,160,200,.2);color:var(--cyan);border-color:rgba(0,200,220,.5);font-weight:600}
+    .tab-page{display:none}
+    .tab-page.active{display:block}
+    
+    .pos-readout{background:rgba(0,18,30,.55);border:1px solid rgba(0,150,180,.16);border-radius:6px;padding:6px 8px;margin:6px 0}
+    
+    .radar-panel,.map-panel{position:fixed;z-index:12;background:rgba(2,16,26,.86);
+      border:1px solid rgba(0,180,205,.30);border-radius:8px;padding:7px 8px;
+      box-shadow:0 6px 22px rgba(0,0,0,.45);backdrop-filter:blur(3px)}
+    .radar-panel{right:12px;bottom:12px}
+    .map-panel{right:262px;bottom:12px}
+    .radar-head,.map-head{display:flex;justify-content:space-between;align-items:baseline;
+      gap:8px;margin-bottom:5px}
+    .radar-title,.map-title{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;
+      color:var(--cyan);font-weight:600}
+    .radar-range,.map-src{font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums}
+    .map-src.mesure{color:#00ffd5}
+    .radar-foot,.map-foot{display:flex;justify-content:space-between;gap:8px;
+      font-size:9px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+    .map-note{font-size:8px;color:rgba(120,160,175,.55);margin-top:3px;text-align:center}
+    .radar-panel canvas,.map-panel canvas{display:block;border-radius:6px}
+    .radar-panel canvas{border:1px solid rgba(0,190,215,.25)}
+    .map-panel canvas{border:1px solid rgba(0,190,215,.18)}
+    
+    .radar-panel.plie canvas,.radar-panel.plie .radar-foot,
+    .map-panel.plie canvas,.map-panel.plie .map-foot,.map-panel.plie .map-note{display:none}
+    .radar-panel.plie,.map-panel.plie{padding:5px 8px}
+    
+    .valid-panel{right:262px;bottom:262px;width:230px;padding:6px 8px}
+    .valid-panel.plie{width:auto}
+    .valid-rows{display:flex;flex-direction:column;gap:2px;margin:6px 0 4px}
+    .valid-row{display:flex;justify-content:space-between;align-items:baseline;
+      font-size:11px;line-height:1.5}
+    .valid-src{color:#7fa8bc}
+    .valid-val{font-variant-numeric:tabular-nums;font-weight:600;color:#dff2f8}
+    .valid-ecart .valid-val{color:#ffd166}
+    .valid-foot{font-size:9.5px;line-height:1.45;color:#6f97ab}
+    .src-sim{color:#8fd6ff}
+    .src-reel{color:#9dff9d}
+    .valid-ok{color:#5fe08a!important}
+    .valid-moyen{color:#ffd166!important}
+    .valid-ko{color:#ff6b6b!important}
+    .valid-neutre{color:#8fa8b8!important}
+    
+    .hist-panel{right:12px;bottom:262px;width:276px;padding:6px 8px}
+    .hist-panel.plie{width:auto}
+    .hist-legend{display:flex;flex-wrap:wrap;gap:2px 9px;margin:5px 0 3px;
+      font-size:9px;color:#9fc4d4}
+    .hist-cle{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+    .hist-cle i{width:7px;height:2px;border-radius:1px;display:inline-block}
+    .hist-cle b{font-weight:600;color:#cfe8f2;font-variant-numeric:tabular-nums}
+    .hist-foot{display:flex;align-items:center;gap:7px;margin-top:4px}
+    #hist-export{font-size:9.5px;padding:2px 8px;background:rgba(0,70,95,.55);
+      color:#cdeef8;border:1px solid rgba(0,170,200,.35);border-radius:4px;cursor:pointer}
+    #hist-export:hover{background:rgba(0,100,130,.7)}
+    #hist-note{font-size:8.5px;color:#6f97ab;line-height:1.35;flex:1}
+    .radar-title,.map-title{cursor:pointer;user-select:none}
+    @media (max-width:900px){
+      .map-panel{right:12px;bottom:200px}
+      
+      .valid-panel{right:12px;bottom:412px;width:auto;max-width:calc(100vw - 24px)}
+      .hist-panel{right:12px;bottom:200px;width:auto;max-width:calc(100vw - 24px)}
+    }
+    .pos-readout .pos-title{font-size:9px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:3px}
+    .pos-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px 6px;font-family:ui-monospace,monospace;font-size:10.5px}
+    .pos-grid b{color:var(--cyan);font-weight:600}
+    .pos-grid span{color:var(--muted);font-size:9px}
+    
+    .map-row{display:flex;gap:4px;align-items:center;margin:4px 0}
+    .map-row input[type=text]{flex:1;min-width:0;font-size:10px;background:rgba(0,30,48,.6);color:var(--text);border:1px solid rgba(0,140,170,.25);border-radius:4px;padding:3px 5px}
+    .map-row input.map-unit{flex:0 0 44px}
+    .map-row input.map-val{flex:0 0 56px;font-size:10px;background:rgba(0,30,48,.6);color:var(--text);border:1px solid rgba(0,140,170,.25);border-radius:4px;padding:3px 4px;font-family:ui-monospace,monospace}
+    .map-row .mini-btn{flex:0 0 auto;font-size:9px;padding:3px 5px}
+    .map-core-label{flex:0 0 92px;font-size:10px;color:#9fc8d8}
+    
+    .eco-row{display:flex;align-items:center;gap:8px;margin:3px 0;font-size:11px}
+    .eco-row label{flex:0 0 96px}
+    .eco-row input[type=range]{flex:1;margin-top:0}
+    .eco-row output{font-family:ui-monospace,monospace;font-size:10px;color:var(--cyan);min-width:38px;text-align:right}
+    
+    .fauna-item{border:1px solid rgba(0,140,170,.2);border-radius:6px;padding:6px 7px;margin:5px 0;background:rgba(0,20,32,.4)}
+    .fauna-head{display:flex;align-items:center;gap:6px;font-size:11px}
+    .fauna-head b{flex:1;color:var(--cyan);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .fauna-head .fauna-meta{font-size:9px;color:var(--muted);font-family:ui-monospace,monospace}
+    .fauna-ctrl{display:flex;align-items:center;gap:4px;margin-top:5px;flex-wrap:wrap}
+    .fauna-ctrl select{flex:1;min-width:70px;font-size:10px;background:rgba(0,30,48,.6);color:var(--text);border:1px solid rgba(0,140,170,.25);border-radius:4px;padding:3px 4px}
+    .fauna-ctrl .mini-btn{flex:0 0 auto;font-size:9.5px;padding:3px 6px}
+    .fauna-ctrl label{font-size:9.5px;color:var(--muted);flex:0 0 auto}
+    .fauna-ctrl input[type=range]{flex:1;min-width:50px;margin-top:0}
+    .fauna-empty{font-size:10px;color:var(--muted);font-style:italic;padding:4px 0}
+    #import-status-fauna.ok{color:var(--ok)} #import-status-fauna.err{color:#ff8080}
+    @media(max-width:640px){
+      #hud{width:calc(100vw - 20px);max-height:52vh}
+      #advanced{width:calc(100vw - 20px);top:auto;bottom:10px;max-height:45vh}
+      #bottom-note{display:none}
+      .sensor-grid{grid-template-columns:1fr}
+    }
+  </style>
+<script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three/examples/jsm/"
+    }
+  }
+  </script>
+<script src="./vendor/mqtt/mqtt.min.js"></script>
+</head>
+<body>
+<div id="boot-error">
+<div id="boot-error-msg">Start-up error</div>
+<code>python -m http.server 8903</code>
+<div style="color:#80a8b8;font-size:12px">Then open http://localhost:8903 and check that the vendor/ folder is present.</div>
+</div>
+<div id="drop-overlay">Drop a GLB or glTF file here</div>
+<div id="loading"><div class="spinner"></div><p>INITIALIZING OCEAN SIMULATION...</p></div>
+<div id="env-vignette"></div>
+<div id="fps-counter">— FPS</div>
+<div id="bottom-note">Decorative marine life — only MQTT or demo values are measurements. Sonar waves are illustrative, not a real time-of-flight display.</div>
+<div id="top-right">
+<button id="btn-import-glb" title="Import GLB Model" type="button">Import GLB</button>
+<button id="btn-demo" title="Manual sensor input" type="button">Demo</button>
+<button id="btn-control" title="Control &amp; Position" type="button">Control</button>
+<button id="btn-advanced" title="Advanced settings" type="button">Settings</button>
+<button id="btn-fullscreen" title="Full screen (F)" type="button">⛶</button>
+</div>
+<div id="advanced">
+<h3>Secondary panels<button id="btn-close-advanced" title="Close" type="button">✕</button></h3>
+<div class="tabs">
+<button class="tab-btn active" data-tab="settings" type="button">Settings</button>
+<button class="tab-btn" data-tab="demo" type="button">Demo</button>
+<button class="tab-btn" data-tab="control" type="button">Control</button>
+<button class="tab-btn" data-tab="ecosystem" type="button">Ecosystem</button>
+<button class="tab-btn" data-tab="sensors" type="button">Sensors</button>
+<button class="tab-btn" data-tab="marine3d" type="button">3D fauna</button>
+</div>
+<div class="tab-page active" data-page="settings">
+<div class="adv-group">
+<div class="section-title">Brightness and atmosphere</div>
+<div class="preset-row">
+<button data-brightness="natural" type="button">Natural</button>
+<button data-brightness="bright" type="button">Clear</button>
+<button data-brightness="deep" type="button">Depth</button>
+</div>
+<div class="adv-row"><label for="set-exposure">Exposure</label><output id="set-exposure-val"></output></div>
+<input class="adv-slider" id="set-exposure" max="2" min="0.4" step="0.01" type="range" value="1.12"/>
+<div class="adv-row"><label for="set-ambient">Ambient light</label><output id="set-ambient-val"></output></div>
+<input class="adv-slider" id="set-ambient" max="1.5" min="0.05" step="0.01" type="range" value="0.7"/>
+<div class="adv-row"><label for="set-headlights">ROV projectors</label><output id="set-headlights-val"></output></div>
+<input class="adv-slider" id="set-headlights" max="2" min="0" step="0.01" type="range" value="1"/>
+<div class="adv-row"><label for="set-fog">Fog density</label><output id="set-fog-val"></output></div>
+<input class="adv-slider" id="set-fog" max="0.05" min="0.005" step="0.001" type="range" value="0.016"/>
+</div>
+<div class="adv-group">
+<div class="section-title">Rendering performance</div>
+<div class="adv-row"><label for="set-render-scale">Resolution scale</label><output id="set-render-scale-val"></output></div>
+<input class="adv-slider" id="set-render-scale" max="1.5" min="0.5" step="0.05" type="range" value="1"/>
+<div class="adv-row"><label for="set-frame-cap">FPS limit</label>
+<select id="set-frame-cap" style="width:110px">
+<option value="0">Unlimited (VSync)</option><option value="60">60</option><option value="30">30</option>
+</select></div>
+<div class="adv-row"><label><input checked="" id="set-bloom" type="checkbox"/>Bloom</label>
+<label><input checked="" id="set-shadows" type="checkbox"/>Shadows</label></div>
+<div class="adv-row"><label><input checked="" id="set-auto-perf" type="checkbox"/>Automatic performance adjustment</label></div>
+<div class="bench-note" id="perf-note">If the frame rate drops, the simulator reduces bloom, resolution or shadows to keep the interface responsive. Measurements are never affected.</div>
+<div id="vsync-info">VSync browser (rAF)</div>
+<small>The browser synchronizes requestAnimationFrame with the display. WebGL VSync cannot be disabled; the FPS limit skips frames.</small>
+</div>
+<div class="adv-group">
+<div class="section-title">Environment</div>
+<div class="adv-row"><label><input id="set-diagnostics" type="checkbox"/>FPS diagnostic</label></div>
+</div>
+<div class="adv-group">
+<div class="section-title">Sonar · source</div>
+<div class="source-row">
+<button class="active" id="src-scene" type="button">Scene simulation</button>
+<button id="src-mqtt" type="button">Live · MQTT</button>
+</div>
+<div class="source-note">Scene simulation raycasts against 3D objects such as rocks, reefs, volcanoes, algae and fish. Live MQTT displays only the ESP32 measurement and does not identify the target.</div>
+<div class="adv-row"><label for="set-sim-range">Simulation range</label>
+<select id="set-sim-range" style="width:110px">
+<option value="50">50 cm</option><option value="100">100 cm</option><option value="200">200 cm</option><option selected="" value="400">400 cm</option>
+</select></div>
+<div class="adv-row"><label><input checked="" id="set-sonar-waves" type="checkbox"/>Decorative waves</label>
+<label><input checked="" id="set-highlight" type="checkbox"/>Highlight target</label></div>
+<div class="adv-row"><label for="set-echo-proxy">Illustrative target (demo)</label>
+<select id="set-echo-proxy" style="width:130px">
+<option value="none">Neutral echo</option><option value="fish">Fish</option><option value="whale">Whale</option>
+</select></div>
+</div>
+<div class="adv-group">
+<div class="section-title">MQTT alarm sound</div>
+<div class="adv-row"><button id="alarm-audio-toggle" aria-pressed="false" type="button">Enable MQTT alarm sound</button></div>
+<div class="bench-note" id="alarm-audio-note">Click to allow browser audio. Enabling sound never starts an alarm. A beep requires a new MQTT event caused by a valid sonar target inside the alarm threshold.</div>
+</div>
+<div class="adv-group">
+<div class="section-title">Panels · layout</div>
+<div class="adv-row"><label for="panel-theme">Colour theme</label>
+<select id="panel-theme" style="width:130px"><option value="abyss">Abyss teal</option><option value="graphite">Graphite gold</option><option value="violet">Ion violet</option><option value="coral">Coral sunset</option><option value="arctic">Arctic ice</option><option value="emerald">Emerald reef</option><option value="phosphor">Phosphor green</option></select></div>
+<div class="adv-row"><label for="panel-font">Interface font</label>
+<select id="panel-font" style="width:130px"><option value="system">System</option><option value="mono">Monospace</option><option value="humanist">Humanist</option><option value="serif">Serif</option></select></div>
+<div class="adv-row"><label for="panel-decor">Decoration</label>
+<select id="panel-decor" style="width:130px"><option value="grid">Technical grid</option><option value="glow">Soft glow</option><option value="none">Minimal</option></select></div>
+<div class="adv-row"><label for="panel-density">Panel size</label>
+<select id="panel-density" style="width:130px"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div>
+<div class="adv-row"><label for="panel-columns">Columns</label>
+<select id="panel-columns" style="width:130px"><option value="2">2 columns</option><option value="1">1 column</option></select></div>
+<div class="bench-note">Drag a panel title to move it and the lower-right corner to resize. The second header button (↔) resets size; ⌂ resets position. Themes, fonts and decoration apply to the HUD and all secondary panels and are saved in this browser.</div>
+</div>
+<div class="adv-group">
+<div class="section-title">3D model · import</div>
+<label for="glb-file" style="font-size:10.5px;color:var(--muted);margin-bottom:4px">Standalone GLB, or glTF with .bin and textures (multiple selection)</label>
+<input accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.ktx2" id="glb-file" multiple="" type="file"/>
+<div class="model-row">
+<select id="model-forward" title="Model front axis">
+<option value="auto">Front: automatic</option><option value="+X">Forward +X</option><option value="-X">Forward -X</option>
+<option value="+Y">Forward +Y</option><option value="-Y">Forward -Y</option><option value="+Z">Forward +Z</option><option value="-Z">Forward -Z</option>
+</select>
+<button id="model-rot-left" title="Rotate -90°" type="button">⟲ 90°</button>
+<button id="model-rot-right" title="Rotate +90°" type="button">⟳ 90°</button>
+</div>
+<div id="import-status">No manual import. The simulator tries ./submarine.glb at start-up and otherwise displays the procedural ROV.</div>
+<small>Drop a .glb file onto the scene. DRACO, Meshopt and KTX2 are supported with local decoders. If import fails, the previous model is retained.</small>
+</div>
+</div>
+<div class="tab-page" data-page="demo">
+<div class="adv-group">
+<div class="section-title">Quick sonar demo</div>
+<label><input id="manualMode" type="checkbox"/>Demo sonar without Wokwi (demo mode)</label>
+<input id="sliderDist" max="400" min="0" type="range" value="200"/>
+<button class="mini-btn" id="btn-exit-demo" type="button">Exit demo mode</button>
+</div>
+<div class="adv-group">
+<div class="bench" style="margin:0">
+<div class="section-title">Manual sensor input · simulation</div>
+<label><input id="bench-master" type="checkbox"/>Enable manual input (without Wokwi)</label>
+<div class="bench-note">Injects demonstration values as if they came from sensors, so the simulator can be used without Wokwi or an ESP32. A DEMO badge is shown. Nothing is published to MQTT. "Unavailable" sets the value to null.</div>
+<div class="bench-row"><label>Sonar (cm)</label><input id="bench-sonar" max="400" min="0" step="0.1" type="number" value="120"/><button class="mini-btn" id="bench-inject-sonar" type="button">Inject</button><button class="mini-btn" id="bench-null-sonar" type="button">Unavailable</button></div>
+<div class="bench-row"><label>Attitude (°)</label><div class="bench-geo"><input id="bench-pitch" placeholder="pitch" step="1" title="pitch" type="number" value="8"/><input id="bench-roll" placeholder="roll" step="1" title="roll" type="number" value="-4"/><input id="bench-yaw" placeholder="yaw" step="1" title="yaw" type="number" value="15"/></div><button class="mini-btn" id="bench-inject-geo" type="button">Inject</button><button class="mini-btn" id="bench-null-geo" type="button">Unavailable</button></div>
+<div class="bench-row"><label>Depth (m)</label><input id="bench-prof" step="0.1" type="number" value="12.5"/><button class="mini-btn" id="bench-inject-prof" type="button">Inject</button><button class="mini-btn" id="bench-null-prof" type="button">Unavailable</button></div>
+<div class="bench-row"><label>Pressure (bar)</label><input id="bench-pres" step="0.01" type="number" value="2.3"/><button class="mini-btn" id="bench-inject-pres" type="button">Inject</button><button class="mini-btn" id="bench-null-pres" type="button">Unavailable</button></div>
+<div class="bench-row"><label>Temp. (°C)</label><input id="bench-temp" step="0.1" type="number" value="8.4"/><button class="mini-btn" id="bench-inject-temp" type="button">Inject</button><button class="mini-btn" id="bench-null-temp" type="button">Unavailable</button></div>
+<div class="bench-actions"><button class="mini-btn" id="bench-example" type="button">Load example</button><button class="mini-btn" id="bench-clear" type="button">Set all unavailable</button></div>
+<div class="section-title" style="margin-top:8px">Custom sensors (demo)</div>
+<div id="bench-custom"></div>
+</div>
+<div class="bench">
+<div class="section-title">Module 1 diagnostics<span class="diag-age" id="diag-age"></span></div>
+<div class="bench-note">Channel<code>module1/diag</code>published by module 1 (sonar and actuators). It is separate from shared telemetry.</div>
+<div class="bench-row" style="margin-bottom:6px"><span>ESP32 presence</span><b class="stub" id="module1-statut">unknown status</b></div>
+<div class="bench-note" style="margin-bottom:6px">Channel<code>module1/etat</code>— retained status and last will: if the ESP32 disconnects unexpectedly, the broker publishes<b>OFFLINE</b> in its place.</div>
+<div id="diag-rows"></div>
+<div class="section-title" style="margin-top:8px">Module 1 commands</div>
+<div class="bench-note">Channel<code>module1/cmd</code> — <b>one key per message</b> (contract rule).</div>
+<div class="bench-row">
+<select id="cmd-key"><option value="alert_cm">alert_cm</option><option value="clear_cm">clear_cm</option></select>
+<input id="cmd-val" max="400" min="1" step="1" type="number" value="50"/>
+</div>
+<div class="bench-actions">
+<button class="mini-btn" id="cmd-send" type="button">Send</button>
+<button class="mini-btn" id="cmd-alert" type="button">Alert threshold</button>
+<button class="mini-btn" id="cmd-clear" type="button">Clear threshold</button>
+</div>
+<div class="diag-age" id="cmd-ack"></div>
+</div>
+</div>
+</div>
+<div class="tab-page" data-page="control">
+<div class="adv-group">
+<div class="section-title">ROV position (simulation)</div>
+<div class="pos-readout" style="margin:0 0 6px">
+<div class="pos-grid" id="pos-grid">
+<div><span>X</span> <b id="pos-x">0.0</b></div><div><span>Y</span> <b id="pos-y">0.0</b></div><div><span>Z</span> <b id="pos-z">0.0</b></div>
+<div><span>Heading</span> <b id="pos-yaw">0°</b></div><div><span>Pitch</span> <b id="pos-pitch">0°</b></div><div><span>Roll</span> <b id="pos-roll">0°</b></div>
+<div><span>Speed</span> <b id="pos-speed">0.0</b></div><div style="grid-column:span 2"><span>Contact</span> <b id="pos-contact">—</b></div>
+</div>
+</div>
+<div class="section-title">6-axis control · 360° rotation</div>
+<div class="nav-pad">
+<button data-hold="forward" title="Move forward" type="button">Forward</button><button data-hold="back" title="Move backward" type="button">Back</button>
+<button data-hold="left" title="Move left" type="button">← Left</button><button data-hold="right" title="Move right" type="button">Right →</button>
+<button data-hold="up" title="Move up" type="button">Up</button><button data-hold="down" title="Move down" type="button">Low</button>
+<button data-hold="yawLeft" title="Yaw left" type="button">Yaw</button><button data-hold="yawRight" title="Yaw right" type="button">Yaw</button>
+<button data-hold="pitchUp" title="Pitch nose up" type="button">Pitch ↑</button><button data-hold="pitchDown" title="Pitch nose down" type="button">Pitch ↓</button>
+<button data-hold="rollLeft" title="Roll left" type="button">Roll</button><button data-hold="rollRight" title="Roll right" type="button">Roll</button>
+</div>
+<div id="nav-state">x 0.0 · y 0.0 · z 0.0 · heading 0°</div>
+<div class="adv-row"><label for="set-move-speed">Control speed</label><output id="set-move-speed-val"></output></div>
+<input class="adv-slider" id="set-move-speed" max="2.5" min="0.3" step="0.1" type="range" value="1"/>
+<div class="adv-row"><label><input checked="" id="set-follow" type="checkbox"/>Camera follows ROV</label></div>
+<div class="adv-row"><label for="set-keyboard">Keyboard</label>
+<select id="set-keyboard" style="width:150px"><option value="wasd">WASD + Q/E</option><option value="azerty">AZERTY ZQSD + A/E</option></select></div>
+<div class="btn-row"><button id="btn-reset-attitude" type="button">Level attitude</button><button id="btn-reset-pos" type="button">Initial position</button></div>
+<div id="help-keys">
+<kbd>W/Z</kbd> forward ·<kbd>S</kbd> back ·<kbd>A</kbd><kbd>D</kbd> lateral ·<kbd>Q</kbd><kbd>E</kbd> down/up ·<kbd>←</kbd><kbd>→</kbd> 360° yaw ·<kbd>↑</kbd><kbd>↓</kbd> pitch ·<kbd>J</kbd><kbd>L</kbd> roll · <kbd>Shift</kbd> boost ·<kbd>Space</kbd> stop ·<kbd>H</kbd> HUD ·<kbd>R</kbd> camera ·<kbd>P</kbd> pause ·<kbd>F</kbd> full screen</div>
+</div>
+<div class="adv-group">
+<div class="section-title">Render quality</div>
+<div class="quality-row">
+<button data-q="low" type="button">Low</button><button data-q="medium" type="button">Medium</button>
+<button class="active" data-q="high" type="button">High</button><button data-q="ultra" type="button">Ultra</button>
+</div>
+</div>
+</div>
+<div class="tab-page" data-page="ecosystem">
+<div class="adv-group">
+<div class="section-title">Wildlife · quantities</div>
+<div class="eco-row"><label for="eco-fish">Fish</label><input id="eco-fish" max="1000" min="0" step="10" type="range" value="240"/><output id="eco-fish-val">240</output></div>
+<div class="eco-row"><label for="eco-mantas">Manta rays</label><input id="eco-mantas" max="20" min="0" step="1" type="range" value="6"/><output id="eco-mantas-val">6</output></div>
+<div class="eco-row"><label for="eco-jellies">Jellyfish</label><input id="eco-jellies" max="30" min="0" step="1" type="range" value="10"/><output id="eco-jellies-val">10</output></div>
+<div class="eco-row"><label for="eco-turtles">Sea turtles</label><input id="eco-turtles" max="5" min="0" step="1" type="range" value="3"/><output id="eco-turtles-val">3</output></div>
+<div class="eco-row"><label for="eco-sharks">Sharks</label><input id="eco-sharks" max="3" min="0" step="1" type="range" value="2"/><output id="eco-sharks-val">2</output></div>
+<div class="eco-row"><label for="eco-dolphins">Dolphins</label><input id="eco-dolphins" max="3" min="0" step="1" type="range" value="2"/><output id="eco-dolphins-val">2</output></div>
+<div class="eco-row"><label for="eco-squid">Squid</label><input id="eco-squid" max="12" min="0" step="1" type="range" value="8"/><output id="eco-squid-val">8</output></div>
+<div class="eco-row"><label for="eco-starfish">Sea stars</label><input id="eco-starfish" max="36" min="0" step="1" type="range" value="24"/><output id="eco-starfish-val">24</output></div>
+<div class="eco-row"><label for="eco-crabs">Crabs</label><input id="eco-crabs" max="16" min="0" step="1" type="range" value="10"/><output id="eco-crabs-val">10</output></div>
+<div class="eco-row"><label for="eco-shrimp">Shrimp</label><input id="eco-shrimp" max="40" min="0" step="1" type="range" value="24"/><output id="eco-shrimp-val">24</output></div>
+<div class="eco-row"><label><input checked="" id="eco-whale" type="checkbox"/>Whale</label></div>
+<div class="section-title">Flora and scenery quantities</div>
+<div class="eco-row"><label for="eco-coral">Coral</label><input id="eco-coral" max="120" min="0" step="1" type="range" value="30"/><output id="eco-coral-val">30</output></div>
+<div class="eco-row"><label for="eco-grass">Seagrass</label><input id="eco-grass" max="1200" min="0" step="10" type="range" value="320"/><output id="eco-grass-val">320</output></div>
+<div class="eco-row"><label for="eco-kelp">Kelp</label><input id="eco-kelp" max="120" min="0" step="1" type="range" value="30"/><output id="eco-kelp-val">30</output></div>
+<div class="eco-row"><label for="eco-sponges">Sponges</label><input id="eco-sponges" max="120" min="0" step="1" type="range" value="40"/><output id="eco-sponges-val">40</output></div>
+<div class="eco-row"><label for="eco-rocks">Rocks</label><input id="eco-rocks" max="200" min="0" step="1" type="range" value="84"/><output id="eco-rocks-val">84</output></div>
+<div class="eco-row"><label for="eco-pebbles">Pebbles</label><input id="eco-pebbles" max="400" min="0" step="5" type="range" value="130"/><output id="eco-pebbles-val">130</output></div>
+<div class="btn-row"><button id="eco-apply" type="button">Apply</button><button id="eco-dense" type="button">Dense</button><button id="eco-reset" type="button">Defaults</button></div>
+<div class="bench-note" id="eco-note">Quantities override the population quality preset. Apply rebuilds the environment, including colliders and sonar targets.</div>
+</div>
+<div class="adv-group">
+<div class="section-title">View environment</div>
+<div class="adv-row"><label><input checked="" id="set-particles" type="checkbox"/>Marine snow</label>
+<label><input checked="" id="set-wildlife" type="checkbox"/>Wildlife</label></div>
+<div class="adv-row"><label><input checked="" id="set-caustics" type="checkbox"/>Caustics</label>
+<label><input id="set-ambient-pause" type="checkbox"/>Pause animations</label></div>
+</div>
+</div>
+<div class="tab-page" data-page="sensors">
+<div class="adv-group">
+<div class="section-title">Sensor mapping</div>
+<div class="bench-note">Each sensor maps an MQTT key to a display label and unit. The five core sensors keep their behaviour; labels and units can be changed and custom display-only sensors can be added.</div>
+<div id="map-core"></div>
+<div class="section-title" style="margin-top:8px">Custom sensors</div>
+<div id="map-custom"></div>
+<div class="btn-row"><button id="map-add" type="button">+ Add</button><button id="map-save" type="button">Save</button><button id="map-reset" type="button">Reset</button></div>
+<div class="bench-note" id="map-note">The mapping is saved locally in localStorage. Custom sensors never invent data: without a matching MQTT field they remain unavailable.</div>
+</div>
+</div>
+<div class="tab-page" data-page="marine3d">
+<div class="adv-group">
+<div class="section-title">Animated 3D marine life · import</div>
+<div class="bench-note">Sketchfab offers two formats: <b>Downloadable</b> (downloadable glTF/GLB) and <b>Embed</b> (iframe viewer only). Only <b>Downloadable</b> can be integrated here: download the model (glTF or GLB), then import it. The Embed viewer cannot be extracted. Respect the licence, for example CC-BY requires author credit.</div>
+<label for="fauna-file" style="font-size:10.5px;color:var(--muted);margin-bottom:4px">Standalone GLB, or glTF with .bin and textures (multiple selection). Embedded animations are detected automatically.</label>
+<input accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.ktx2" id="fauna-file" multiple="" type="file"/>
+<div class="eco-row"><label for="fauna-size">Size (u)</label><input id="fauna-size" max="6" min="0.5" step="0.1" type="range" value="2"/><output id="fauna-size-val">2.0</output></div>
+<div class="eco-row"><label for="fauna-speed">Swimming speed</label><input id="fauna-speed" max="3" min="0" step="0.1" type="range" value="1"/><output id="fauna-speed-val">1.0</output></div>
+<div class="bench-note" id="import-status-fauna">No marine life imported. Add an animated .glb or .gltf to include it in the simulation.</div>
+<div class="section-title" style="margin-top:8px">Imported animals (<span id="fauna-count">0</span>)</div>
+<div id="fauna-list"><div class="fauna-empty">No marine life imported yet.</div></div>
+<div class="btn-row"><button id="fauna-clear" type="button">Remove all</button></div>
+<div class="bench-note">Each animal follows a procedural swimming path and plays its animation. It is detected by the simulation sonar in the Wildlife category. Adjust the heading if the model faces the wrong way. MQTT data is never modified.</div>
+</div>
+</div>
+</div>
+<div id="hud">
+<div id="hud-header">
+<h2>Submarine IoT · ROV</h2>
+<span class="badge" id="mode-badge">MQTT</span>
+</div>
+<div id="hud-body">
+<div id="status"><span id="env-status-led"></span><span id="status-text">Connecting to MQTT broker...</span></div>
+<div id="model-status">Initializing 3D scene...</div>
+<div class="sensor-grid">
+<div class="sensor">Sonar<br/><span class="stub" id="val-sonar">UNAVAILABLE</span><span class="age" id="age-sonar"></span></div>
+<div class="sensor">Position / attitude<br/><span class="stub" id="val-geo">UNAVAILABLE</span><span class="age" id="age-geo"></span></div>
+<div class="sensor">Depth<br/><span class="stub" id="val-prof">UNAVAILABLE</span><span class="age" id="age-prof"></span></div>
+<div class="sensor">Pressure<br/><span class="stub" id="val-pres">UNAVAILABLE</span><span class="age" id="age-pres"></span></div>
+<div class="sensor" style="grid-column:span 2">Temperature<br/><span class="stub" id="val-temp">UNAVAILABLE</span><span class="age" id="age-temp"></span></div>
+</div>
+<div class="modules-actifs" id="modules-actifs">
+<span class="ma-titre">Modules:</span><span class="ma-puce inconnu">waiting for telemetry</span>
+</div>
+<div class="section-title">Sonar reader · echo detector</div>
+<div class="reader">
+<div class="reader-top">
+<span class="reader-led" id="reader-led"></span>
+<span id="reader-distance">—</span><span class="reader-unit">cm</span>
+<span class="reader-state stub" id="reader-state">UNAVAILABLE</span>
+</div>
+<div id="reader-threshold">threshold 50 cm · range 0–400 cm</div>
+<canvas id="sonar-reader"></canvas>
+<div id="target-label">Target: —</div>
+<div id="real-sonar-monitor">Raw MQTT: UNAVAILABLE</div>
+</div>
+<div class="source-row">
+<button class="active" id="hud-src-scene" type="button">Sonar simulation</button>
+<button id="hud-src-mqtt" type="button">Live MQTT sonar</button>
+</div>
+<div class="source-note" id="sonar-source-note">Active source: 3D scene. Simulated values are not ESP32 measurements.</div>
+<div id="env-sonar-labels"><span>0 cm</span><span>Sonar distance</span><span>400 cm</span></div>
+<div id="env-sonar-bar"><span></span></div>
+<canvas id="env-sonar-chart"></canvas>
+<div id="env-alert">OBSTACLE DETECTED</div>
+<div class="horizon-wrap">
+<div class="horizon-label" id="horizon-label">Attitude indicator</div>
+<canvas id="horizon-canvas"></canvas>
+<div class="tilt-badge" hidden="" id="tilt-badge">model attitude differs from measurement</div>
+</div>
+<div class="cap-relatif" hidden="" id="cap-relatif">
+<canvas height="56" id="cap-relatif-canvas" width="56"></canvas>
+<div class="cap-relatif-txt">
+<span id="cap-relatif-val">—</span>
+<span id="cap-relatif-note">relative heading · 0 = start-up heading</span>
+<button id="cap-relatif-zero" title="Use the current heading as the new reference" type="button">Reset</button>
+</div>
+</div>
+<div class="controls-section">
+<div class="pos-readout">
+<div class="pos-title">ROV position · control (simulation)</div>
+<div class="pos-grid">
+<div><span>X</span> <b id="hud-pos-x">0.0</b></div><div><span>Y</span> <b id="hud-pos-y">0.0</b></div><div><span>Z</span> <b id="hud-pos-z">0.0</b></div>
+<div><span>Heading</span> <b id="hud-pos-yaw">0°</b></div><div><span>Pitch</span> <b id="hud-pos-pitch">0°</b></div><div><span>Roll</span> <b id="hud-pos-roll">0°</b></div>
+</div>
+</div>
+<div class="sensor-grid" id="sensor-grid-extra"></div>
+<div class="btn-row">
+<button id="btn-reset-cam" type="button">Reset camera</button>
+<button id="btn-toggle-hud" type="button">Hide HUD</button>
+<button id="btn-fps" type="button">FPS</button>
+</div>
+<div class="note">Secondary panels at the top right: demo controls, ROV control, ecosystem, sensor mapping and 3D marine life. The main HUD remains dedicated to live readings.</div>
+</div>
+</div>
+</div>
+<script>
+    window.__bootFail = function (msg) {
+      var el = document.getElementById('boot-error'), m = document.getElementById('boot-error-msg');
+      if (m) m.textContent = msg;
+      if (el) el.classList.add('show');
+      var l = document.getElementById('loading'); if (l) l.classList.add('hidden');
+    };
+    setTimeout(function () {
+      if (!window.__ROV_READY) window.__bootFail('Start-up incomplete. Serve this folder over HTTP and check that vendor/ is present.');
+    }, 20000);
+  </script>
+<script onerror="__bootFail('Unable to load app.js. Serve this folder over HTTP.')" src="./app.js?v=20261112f" type="module"></script>
+</body>
+</html>

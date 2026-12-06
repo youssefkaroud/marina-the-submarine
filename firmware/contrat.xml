@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<contrat version="2.0" date="2026-11-12" projet="sousmarin-iot-equipe4">
+
+  <regles-or>
+    <regle n="1">Never use a pin reserved by another module.</regle>
+    <regle n="2">Keep the shared telemetry payload stable: five measurement keys, finite numbers only, and null for an unavailable module.</regle>
+    <regle n="3">Publish telemetry every 500 ms with QoS 0.</regle>
+    <regle n="4">Never publish a retained message on a command channel.</regle>
+    <regle n="5">Reject an entire payload if it contains NaN or Infinity.</regle>
+    <regle n="6">Use a stable MQTT client identifier derived from the MAC address.</regle>
+    <regle n="7">Reconnect with exponential backoff: 1, 2, 4, then 8 seconds.</regle>
+    <regle n="8">Feed the task watchdog on every loop iteration.</regle>
+    <regle n="9">Do not use delay() in loop(); use millis() for scheduling.</regle>
+    <regle n="10">Keep serial output at two verbosity levels, selectable by MQTT command.</regle>
+  </regles-or>
+
+  <broker>
+    <hote>broker.hivemq.com</hote>
+    <port-tcp>1883</port-tcp>
+    <port-wss>8884</port-wss>
+    <url-wss>wss://broker.hivemq.com:8884/mqtt</url-wss>
+    <remarque>Public test broker. Add authentication before using a private broker.</remarque>
+  </broker>
+
+  <canaux>
+    <canal id="telemetrie" nom="sousmarin_iot_equipe4/telemetrie" partage="oui" periode-ms="500">
+      <producteur>ESP32</producteur>
+      <consommateur>Web simulation and Python bridges</consommateur>
+      <description>Shared JSON telemetry payload for all four modules.</description>
+      <champs>
+        <champ nom="sonar_cm" type="number|null" module="1">
+          <unite>cm</unite>
+          <dormant>null when no valid echo has been received for 1.5 s</dormant>
+          <producteur>Module 1 sonar</producteur>
+        </champ>
+        <champ nom="geo" type="object|null" module="2">
+          <unite>degrees</unite>
+          <dormant>null when no attitude or heading source is available</dormant>
+          <description>Current firmware emits pitch, roll, yaw and optional magnetic heading. A separate genuine GPS source may add lat/lon; attitude values are never coordinates.</description>
+          <formats-acceptes>
+            <format>Attitude/heading: {"pitch":10,"roll":-5,"yaw":20,"cap_magnetique":87}</format>
+            <format>Optional GPS-only extension: {"lat":36.8,"lon":10.1}</format>
+          </formats-acceptes>
+          <producteur>Module 2</producteur>
+        </champ>
+        <champ nom="profondeur_m" type="number|null" module="3">
+          <unite>m</unite>
+          <dormant>null when pressure or the surface reference is unavailable</dormant>
+          <producteur>Module 3</producteur>
+        </champ>
+        <champ nom="pression_bar" type="number|null" module="3">
+          <unite>bar</unite>
+          <dormant>null when the pressure measurement is invalid</dormant>
+          <producteur>Module 3</producteur>
+        </champ>
+        <champ nom="temp_c" type="number|null" module="4">
+          <unite>degC</unite>
+          <dormant>null when the NTC measurement is invalid</dormant>
+          <producteur>Module 4</producteur>
+        </champ>
+        <champ nom="alarme" type="object|null" module="1">
+          <description>Current buzzer alarm state for remote audio rendering: {"niveau":"NOMINAL|ALERTE|CRITIQUE|SONAR_PERDU","sequence":integer}.</description>
+          <producteur>Actions alarm controller</producteur>
+        </champ>
+        <champ nom="modules_actifs" type="array" module="1">
+          <description>Names of modules that supplied at least one valid value.</description>
+          <producteur>Main sketch</producteur>
+        </champ>
+      </champs>
+      <exemple>{"sonar_cm":121.1,"geo":{"pitch":0,"roll":0,"yaw":0,"cap_magnetique":87},"profondeur_m":0.00,"pression_bar":1.014,"temp_c":25.0,"alarme":{"niveau":"NOMINAL","sequence":42},"modules_actifs":["module1","module2","module3","module4"]}</exemple>
+    </canal>
+
+    <canal id="module1-alarme" nom="sousmarin_iot_equipe4/module1/alarme" partage="non" periode-ms="0">
+      <producteur>Module 1 buzzer controller</producteur>
+      <consommateur>Web simulation audio renderer</consommateur>
+      <description>One message per physical buzzer activation. The event preserves the firmware trigger, frequency and duration.</description>
+      <exemple>{"evenement":"bip","niveau":"CRITIQUE","cause":"SONAR","sonar_cm":15.0,"seuil_alerte_cm":50.0,"seuil_clear_cm":60.0,"seuil_critique_cm":20.0,"id":7,"frequence_hz":2600,"duree_ms":120}</exemple>
+    </canal>
+
+    <canal id="module1-diag" nom="sousmarin_iot_equipe4/module1/diag" partage="non" periode-ms="500">
+      <producteur>Module 1</producteur>
+      <consommateur>Supervisor</consommateur>
+      <description>Health, timing and freshness information for the main module.</description>
+      <champs>
+        <champ nom="uptime_s" type="number" module="1"><unite>s</unite></champ>
+        <champ nom="rssi" type="number" module="1"><unite>dBm</unite></champ>
+        <champ nom="boucles_s" type="number" module="1"><unite>Hz</unite></champ>
+        <champ nom="sonar_age_ms" type="number" module="1"><unite>ms</unite></champ>
+        <champ nom="geo_age_ms" type="number" module="1"><unite>ms</unite></champ>
+        <champ nom="prof_age_ms" type="number" module="1"><unite>ms</unite></champ>
+        <champ nom="temp_age_ms" type="number" module="1"><unite>ms</unite></champ>
+        <champ nom="i2c_echecs" type="number" module="1"><unite>count</unite></champ>
+      </champs>
+    </canal>
+
+    <canal id="module1-cmd" nom="sousmarin_iot_equipe4/module1/cmd" partage="non" periode-ms="evenement">
+      <producteur>Operator</producteur>
+      <consommateur>Module 1</consommateur>
+      <description>Alarm thresholds, serial verbosity and magnetic calibration commands.</description>
+      <payload-attendu>{"alert_cm":45,"clear_cm":55} or {"verbeux":0} or {"mag_cal":[b0,b1,b2,c00,c01,c02,c10,c11,c12,c20,c21,c22]}</payload-attendu>
+      <contraintes>
+        <contrainte>No retained messages.</contrainte>
+        <contrainte>Thresholds must remain within their physical ranges.</contrainte>
+      </contraintes>
+    </canal>
+
+    <canal id="module1-etat" nom="sousmarin_iot_equipe4/module1/etat" partage="non" periode-ms="evenement">
+      <producteur>Module 1</producteur>
+      <consommateur>Supervisor</consommateur>
+      <description>Online status of module 1. The MQTT last-will message is retained.</description>
+      <payload-attendu>{"en_ligne":true}</payload-attendu>
+      <contraintes><contrainte>The last-will payload is {"en_ligne":false}.</contrainte></contraintes>
+    </canal>
+
+    <canal id="module2-cmd" nom="sousmarin_iot_equipe4/module2/cmd" partage="non" periode-ms="evenement">
+      <producteur>Operator</producteur>
+      <consommateur>Module 1 calibration task</consommateur>
+      <description>Commands for guided magnetic calibration.</description>
+      <payload-attendu>{"cal":"demarrer"} or {"cal":"annuler"}</payload-attendu>
+      <contraintes><contrainte>No retained messages.</contrainte></contraintes>
+    </canal>
+
+    <canal id="module2-cal" nom="sousmarin_iot_equipe4/module2/cal" partage="non" periode-ms="evenement">
+      <producteur>Module 1</producteur>
+      <consommateur>Operator and supervisor</consommateur>
+      <description>Guided calibration result and the twelve active magnetic calibration coefficients.</description>
+      <champs>
+        <champ nom="statut" type="string|null" module="1"><valeurs>ok or refuse</valeurs></champ>
+        <champ nom="decalage_deg" type="number|null" module="1"><unite>deg</unite></champ>
+        <champ nom="coefficients" type="object|null" module="1">
+          <valeurs>non_calibre, somme_controle, biais_hard_iron and matrice_soft_iron</valeurs>
+        </champ>
+      </champs>
+    </canal>
+  </canaux>
+
+  <broches>
+    <broche gpio="5" module="1" role="sonar TRIG" etat="utilisee">Digital output.</broche>
+    <broche gpio="18" module="1" role="sonar ECHO" etat="utilisee">Digital input.</broche>
+    <broche gpio="14" module="1" role="rudder servo" etat="utilisee">PWM output.</broche>
+    <broche gpio="27" module="1" role="dive servo" etat="utilisee">PWM output.</broche>
+    <broche gpio="25" module="1" role="alarm buzzer" etat="utilisee">PWM output.</broche>
+    <broche gpio="2" module="1" role="status LED" etat="utilisee">Digital output.</broche>
+    <broche gpio="21" module="2" role="I2C SDA" etat="reservee">Shared I2C data line.</broche>
+    <broche gpio="22" module="2" role="I2C SCL" etat="reservee">Shared I2C clock line.</broche>
+    <broche gpio="34" module="3" role="legacy depth ADC" etat="liberee">Not used by the integrated version.</broche>
+    <broche gpio="35" module="3" role="legacy pressure ADC" etat="liberee">Not used by the integrated version.</broche>
+    <broche gpio="32" module="4" role="NTC temperature ADC" etat="utilisee">ADC1 input.</broche>
+    <libres gpio="0,4,12,13,15,16,17,19,23,26,33,36,39"><remarque>Available for approved extensions only.</remarque></libres>
+  </broches>
+
+  <modules>
+    <module id="1" nom="Sonar and actuators" proprietaire="module-1" etat="actif">
+      <responsabilites>
+        <responsabilite>Measure distance with the HC-SR04.</responsabilite>
+        <responsabilite>Control the rudder, dive plane, buzzer and status LED.</responsabilite>
+        <responsabilite>Publish telemetry, diagnostics and online status.</responsabilite>
+      </responsabilites>
+      <interface>
+        <fonction signature="void Sonar::begin()"><role>Initialize sonar pins.</role></fonction>
+        <fonction signature="void Sonar::tick(float tempC)"><role>Trigger one non-blocking sonar measurement.</role></fonction>
+        <fonction signature="float Sonar::lireCm()"><role>Return the median distance in centimetres.</role></fonction>
+        <fonction signature="void Actions::begin()"><role>Initialize actuator outputs.</role></fonction>
+        <fonction signature="void Actions::update(float distanceCm)"><role>Update alarms and actuator positions.</role></fonction>
+        <fonction signature="void Actions::reglerSeuils(float alertCm, float clearCm)"><role>Update alarm thresholds.</role></fonction>
+      </interface>
+      <seuils>
+        <seuil nom="alert" valeur="50" unite="cm">Collision alert.</seuil>
+        <seuil nom="critical" valeur="20" unite="cm">Critical collision level.</seuil>
+        <seuil nom="clear" valeur="60" unite="cm">Alarm clear threshold.</seuil>
+        <seuil nom="max_depth" valeur="2.0" unite="m">Demonstration tank depth guard.</seuil>
+      </seuils>
+      <materiel-prevu><composant type="HC-SR04">Ultrasonic range sensor.</composant></materiel-prevu>
+      <fichiers>sketch.ino, compat.h</fichiers>
+    </module>
+
+    <module id="2" nom="Attitude and heading" proprietaire="module-2" etat="livre">
+      <responsabilites>
+        <responsabilite>Measure acceleration and angular velocity with the MPU6050.</responsabilite>
+        <responsabilite>Measure the magnetic field with the QMC5883L.</responsabilite>
+        <responsabilite>Provide fused pitch, roll, yaw and magnetic heading.</responsabilite>
+      </responsabilites>
+      <interface>
+        <fonction signature="void module2_begin()"><role>Initialize I2C and both sensors.</role></fonction>
+        <fonction signature="String lireGeoposition()"><role>Return attitude and heading as JSON.</role></fonction>
+        <fonction signature="void module2_loop()"><role>Update sensor fusion.</role></fonction>
+        <fonction signature="bool module2_alerte_attitude()"><role>Return true when an attitude threshold is exceeded.</role></fonction>
+        <fonction signature="void module2_calibrer()"><role>Estimate and remove gyroscope bias.</role></fonction>
+        <fonction signature="void module2_mag_calibrer(float bH0, float bH1, float bH2, float C00, float C01, float C02, float C10, float C11, float C12, float C20, float C21, float C22)"><role>Load hard-iron and soft-iron coefficients.</role></fonction>
+        <fonction signature="float module2_cap_magnetique()"><role>Return tilt-compensated magnetic heading.</role></fonction>
+        <fonction signature="void module2_set_declinaison(float declinaison_deg)"><role>Set local magnetic declination.</role></fonction>
+      </interface>
+      <calibration>
+        <gyroscope><methode>Average 100 samples while stationary.</methode><echantillons>100</echantillons><periode_ms>20</periode_ms><duree_s>2</duree_s></gyroscope>
+        <magnetometre><hard_iron>Three offset values.</hard_iron><soft_iron>Nine matrix coefficients.</soft_iron><equation>m_corrected = C * (m_measured - b)</equation><stockage>ESP32 non-volatile storage.</stockage></magnetometre>
+      </calibration>
+      <protocole-i2c>
+        <registre adresse="0x68">MPU6050</registre>
+        <registre adresse="0x0D">QMC5883L</registre>
+      </protocole-i2c>
+      <fichiers>module2.h, module2.cpp</fichiers>
+    </module>
+
+    <module id="3" nom="Pressure and depth" proprietaire="module-3" etat="livre">
+      <responsabilites>
+        <responsabilite>Convert pressure into hydrostatic depth.</responsabilite>
+        <responsabilite>Maintain a valid surface reference.</responsabilite>
+        <responsabilite>Reject stale, saturated or invalid measurements.</responsabilite>
+      </responsabilites>
+      <interface>
+        <fonction signature="void module3_begin()"><role>Initialize the pressure channel.</role></fonction>
+        <fonction signature="void module3_tick()"><role>Run the non-blocking conversion state machine.</role></fonction>
+        <fonction signature="float lireProfondeurM()"><role>Return depth in metres.</role></fonction>
+        <fonction signature="float lirePressionBar()"><role>Return absolute pressure in bar.</role></fonction>
+        <fonction signature="bool module3_mesureValide()"><role>Return true when the measurement is fresh and valid.</role></fonction>
+        <fonction signature="bool module3_tarerSurface()"><role>Store the current pressure as the surface reference.</role></fonction>
+        <fonction signature="void module3_effacerTare()"><role>Clear the surface reference.</role></fonction>
+        <fonction signature="bool module3_referenceScenario()"><role>Use the scenario surface pressure.</role></fonction>
+      </interface>
+      <calibration><profondeur><methode>h = (P - P_surface) / (rho * g)</methode><reference>Surface pressure and water density.</reference></profondeur></calibration>
+      <protocole-i2c><registre adresse="0x48">ADS1115-compatible M3-CaptoProf model</registre></protocole-i2c>
+      <fichiers>module3.h, config_module3.h, m3-ads.chip.c, m3-ads.chip.json</fichiers>
+    </module>
+
+    <module id="4" nom="Water temperature" proprietaire="module-4" etat="actif">
+      <responsabilites>
+        <responsabilite>Measure water temperature with a 10 kohm NTC.</responsabilite>
+        <responsabilite>Provide temperature-compensated sound speed and water density.</responsabilite>
+      </responsabilites>
+      <interface>
+        <fonction signature="float lireTemperatureC()"><role>Return temperature in degrees Celsius.</role></fonction>
+      </interface>
+      <materiel-prevu><composant type="NTC 10k">Beta = 3950 K, reference 25 degC.</composant><brochage>GPIO 32, ADC1, 3.3 V supply.</brochage></materiel-prevu>
+      <fichiers>sketch.ino section 4</fichiers>
+    </module>
+  </modules>
+
+  <procedure-ajout-module>
+    <etape n="1">Reserve unique pins and, for I2C, a unique address.</etape>
+    <etape n="2">Add the measurement to the shared payload without changing existing keys.</etape>
+    <etape n="3">Publish null when the module is unavailable.</etape>
+    <etape n="4">Add freshness information to the diagnostic channel.</etape>
+    <etape n="5">Update this contract and validate it against contrat.xsd.</etape>
+  </procedure-ajout-module>
+
+  <historique>
+    <version n="2.0" date="2026-11-12" auteur="Team 4">
+      <changement>Clean English delivery version of the integrated telemetry contract.</changement>
+    </version>
+  </historique>
+</contrat>

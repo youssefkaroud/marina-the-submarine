@@ -1,0 +1,404 @@
+<?xml version='1.0' encoding='UTF-8'?>
+
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified" attributeFormDefault="unqualified">
+
+
+  <xs:simpleType name="TypeChamp">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="number"/>
+      <xs:enumeration value="number|null"/>
+      <xs:enumeration value="object|null"/>
+      <xs:enumeration value="string|null"/>
+
+      <xs:enumeration value="array"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="IdModule">
+    <xs:restriction base="xs:integer">
+      <xs:minInclusive value="1"/>
+      <xs:maxInclusive value="4"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="EtatBroche">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="utilisee"/>
+      <xs:enumeration value="reservee"/>
+      <xs:enumeration value="liberee"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="EtatModule">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="actif"/>
+      <xs:enumeration value="en-attente"/>
+      <xs:enumeration value="livre"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Partage">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="oui"/>
+      <xs:enumeration value="non"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+
+  <xs:element name="contrat">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="regles-or" type="ReglesOrType"/>
+        <xs:element name="broker" type="BrokerType"/>
+        <xs:element name="canaux" type="CanauxType"/>
+        <xs:element name="broches" type="BrochesType"/>
+        <xs:element name="modules" type="ModulesType"/>
+        <xs:element name="procedure-ajout-module" type="ProcedureType"/>
+        <xs:element name="historique" type="HistoriqueType"/>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:string" use="required"/>
+      <xs:attribute name="date" type="xs:date" use="required"/>
+      <xs:attribute name="projet" type="xs:string" use="required"/>
+    </xs:complexType>
+  </xs:element>
+
+
+  <xs:complexType name="ReglesOrType">
+    <xs:sequence>
+      <xs:element name="regle" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:string">
+              <xs:attribute name="n" type="xs:positiveInteger" use="required"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+
+  <xs:complexType name="BrokerType">
+    <xs:sequence>
+      <xs:element name="hote" type="xs:string"/>
+      <xs:element name="port-tcp" type="xs:integer"/>
+      <xs:element name="port-wss" type="xs:integer"/>
+      <xs:element name="url-wss" type="xs:anyURI"/>
+      <xs:element name="remarque" type="xs:string"/>
+    </xs:sequence>
+  </xs:complexType>
+
+
+  <xs:complexType name="CanauxType">
+    <xs:sequence>
+      <xs:element name="canal" type="CanalType" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="CanalType">
+    <xs:all>
+      <xs:element name="producteur" type="xs:string"/>
+      <xs:element name="consommateur" type="xs:string"/>
+      <xs:element name="description" type="xs:string"/>
+      <xs:element name="champs" type="ChampsType" minOccurs="0"/>
+      <xs:element name="regles" type="ReglesType" minOccurs="0"/>
+      <xs:element name="exemple" type="xs:string" minOccurs="0"/>
+      <xs:element name="payload-attendu" type="xs:string" minOccurs="0"/>
+      <xs:element name="contraintes" type="ContraintesType" minOccurs="0"/>
+    </xs:all>
+    <xs:attribute name="id" type="xs:string" use="required"/>
+    <xs:attribute name="nom" type="xs:string" use="required"/>
+    <xs:attribute name="partage" type="Partage" use="required"/>
+    <xs:attribute name="periode-ms" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="ChampsType">
+    <xs:sequence>
+      <xs:element name="champ" type="ChampType" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ChampType">
+    <xs:all>
+      <xs:element name="unite" type="xs:string" minOccurs="0"/>
+      <xs:element name="dormant" type="xs:string" minOccurs="0"/>
+      <xs:element name="producteur" type="xs:string" minOccurs="0"/>
+      <xs:element name="description" type="xs:string" minOccurs="0"/>
+      <xs:element name="formats-acceptes" type="FormatsType" minOccurs="0"/>
+      <xs:element name="valeurs" type="xs:string" minOccurs="0"/>
+      <xs:element name="valeurs-possibles" type="xs:string" minOccurs="0"/>
+    </xs:all>
+    <xs:attribute name="nom" type="xs:string" use="required"/>
+    <xs:attribute name="type" type="TypeChamp" use="required"/>
+    <xs:attribute name="module" type="IdModule" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="FormatsType">
+    <xs:sequence>
+      <xs:element name="format" type="xs:string" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ReglesType">
+    <xs:sequence>
+      <xs:element name="regle" type="xs:string" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ContraintesType">
+    <xs:sequence>
+      <xs:element name="contrainte" type="xs:string" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+
+  <xs:complexType name="BrochesType">
+    <xs:sequence>
+      <xs:element name="broche" type="BrocheType" maxOccurs="unbounded"/>
+      <xs:element name="libres" type="LibresType"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="BrocheType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="gpio" type="xs:integer" use="required"/>
+        <xs:attribute name="module" type="IdModule" use="required"/>
+        <xs:attribute name="role" type="xs:string" use="required"/>
+        <xs:attribute name="etat" type="EtatBroche" use="required"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="LibresType" mixed="true">
+    <xs:sequence>
+      <xs:element name="remarque" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="gpio" type="xs:string" use="required"/>
+  </xs:complexType>
+
+
+  <xs:complexType name="ModulesType">
+    <xs:sequence>
+      <xs:element name="module" type="ModuleType" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ModuleType">
+    <xs:all>
+      <xs:element name="responsabilites" type="ResponsabilitesType"/>
+      <xs:element name="interface" type="InterfaceType"/>
+      <xs:element name="seuils" type="SeuilsType" minOccurs="0"/>
+      <xs:element name="documentation" type="DocumentationType" minOccurs="0"/>
+      <xs:element name="materiel-prevu" type="MaterielType" minOccurs="0"/>
+      <xs:element name="extension-autorisee" type="ExtensionType" minOccurs="0"/>
+      <xs:element name="regles-sortie" type="ReglesSortieType" minOccurs="0"/>
+      <xs:element name="calibration" type="CalibrationType" minOccurs="0"/>
+      <xs:element name="contraintes" type="ContraintesType" minOccurs="0"/>
+      <xs:element name="traitements" type="TraitementsType" minOccurs="0"/>
+      <xs:element name="protocole-i2c" type="ProtocoleI2CType" minOccurs="0"/>
+      <xs:element name="fichiers" type="FichiersType" minOccurs="0"/>
+      <xs:element name="exemple-code" type="xs:string" minOccurs="0"/>
+      <xs:element name="etat" type="xs:string" minOccurs="0"/>
+    </xs:all>
+    <xs:attribute name="id" type="IdModule" use="required"/>
+    <xs:attribute name="nom" type="xs:string" use="required"/>
+    <xs:attribute name="proprietaire" type="xs:string" use="required"/>
+    <xs:attribute name="etat" type="EtatModule" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="ResponsabilitesType">
+    <xs:sequence>
+      <xs:element name="responsabilite" type="xs:string" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+
+  <xs:complexType name="ExtensionType">
+    <xs:all>
+      <xs:element name="cle" type="xs:string"/>
+      <xs:element name="statut" type="xs:string" minOccurs="0"/>
+      <xs:element name="justification" type="xs:string" minOccurs="0"/>
+    </xs:all>
+  </xs:complexType>
+
+
+  <xs:complexType name="FichiersType" mixed="true">
+    <xs:sequence>
+      <xs:element name="remarque" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+
+  <xs:complexType name="ProtocoleI2CType" mixed="true">
+    <xs:choice maxOccurs="unbounded">
+      <xs:element name="registre">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:string">
+              <xs:attribute name="adresse" type="xs:string" use="required"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="avertissement" type="xs:string" minOccurs="0"/>
+    </xs:choice>
+  </xs:complexType>
+
+
+  <xs:complexType name="TraitementsType" mixed="true">
+    <xs:sequence>
+      <xs:element name="important" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="InterfaceType">
+    <xs:sequence>
+      <xs:element name="fonction" type="FonctionType" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="FonctionType">
+    <xs:all>
+      <xs:element name="role" type="xs:string" minOccurs="0"/>
+      <xs:element name="parametre" type="ParametreType" minOccurs="0"/>
+      <xs:element name="appelee-par" type="xs:string" minOccurs="0"/>
+      <xs:element name="formats" type="FormatsType" minOccurs="0"/>
+      <xs:element name="interdiction" type="xs:string" minOccurs="0"/>
+      <xs:element name="formule" type="xs:string" minOccurs="0"/>
+      <xs:element name="broche" type="xs:string" minOccurs="0"/>
+      <xs:element name="consommateur-secondaire" type="xs:string" minOccurs="0"/>
+    </xs:all>
+    <xs:attribute name="signature" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="ParametreType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="nom" type="xs:string" use="required"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="SeuilsType">
+    <xs:sequence>
+      <xs:element name="seuil" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:string">
+              <xs:attribute name="nom" type="xs:string" use="required"/>
+              <xs:attribute name="valeur" type="xs:string" use="required"/>
+              <xs:attribute name="unite" type="xs:string" use="required"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="DocumentationType">
+    <xs:sequence>
+      <xs:element name="p" type="xs:string" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+
+
+  <xs:complexType name="ReglesSortieType" mixed="true">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="regle" type="xs:string"/>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="CalibrationType" mixed="true">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="gyroscope">
+        <xs:complexType mixed="true">
+          <xs:choice minOccurs="0" maxOccurs="unbounded">
+            <xs:element name="methode" type="xs:string"/>
+            <xs:element name="echantillons" type="xs:string"/>
+            <xs:element name="periode_ms" type="xs:string"/>
+            <xs:element name="duree_s" type="xs:string"/>
+            <xs:element name="reference" type="xs:string"/>
+          </xs:choice>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="magnetometre">
+        <xs:complexType mixed="true">
+          <xs:choice minOccurs="0" maxOccurs="unbounded">
+            <xs:element name="hard_iron" type="xs:string"/>
+            <xs:element name="soft_iron" type="xs:string"/>
+            <xs:element name="equation" type="xs:string"/>
+            <xs:element name="outil" type="xs:string"/>
+            <xs:element name="reference" type="xs:string"/>
+            <xs:element name="stockage" type="xs:string"/>
+          </xs:choice>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="profondeur">
+        <xs:complexType mixed="true">
+          <xs:choice minOccurs="0" maxOccurs="unbounded">
+            <xs:element name="methode" type="xs:string"/>
+            <xs:element name="reference" type="xs:string"/>
+          </xs:choice>
+        </xs:complexType>
+      </xs:element>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="MaterielType" mixed="true">
+    <xs:choice maxOccurs="unbounded">
+      <xs:element name="remarque" type="xs:string" minOccurs="0"/>
+      <xs:element name="composant">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:string">
+              <xs:attribute name="type" type="xs:string" use="required"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="alternative">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:string">
+              <xs:attribute name="type" type="xs:string" use="required"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="brochage" type="xs:string"/>
+    </xs:choice>
+  </xs:complexType>
+
+
+  <xs:complexType name="ProcedureType">
+    <xs:sequence>
+      <xs:element name="etape" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:string">
+              <xs:attribute name="n" type="xs:positiveInteger" use="required"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="HistoriqueType">
+    <xs:sequence>
+      <xs:element name="version" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="changement" type="xs:string" maxOccurs="unbounded"/>
+          </xs:sequence>
+          <xs:attribute name="n" type="xs:string" use="required"/>
+          <xs:attribute name="date" type="xs:date" use="required"/>
+          <xs:attribute name="auteur" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+</xs:schema>
