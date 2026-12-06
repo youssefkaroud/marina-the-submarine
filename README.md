@@ -13,7 +13,14 @@ platformio.ini ESP32 Dev Module build configuration
 
 The integrated source tree is the run target: all modules are brought together by the firmware and shared telemetry contract. Module branches are for contribution and review; they are not separate runnable products.
 
-**Project team:** Youssef Karoud, Hazem Ben Ali, Mouadh Chebbi, and Mohamed Aziz Bejawi. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the confirmed module ownership and proposed branch map.
+## Contributors
+
+- [Youssef Karoud](https://github.com/youssefkaroud) — M1, bridge integration, and Wokwi skeleton
+- Hazem Ben Ali — M2
+- [Mouadh Chebbi](https://github.com/MouadhChebbi) — M3
+- [Mohamed Aziz Bejawi](https://github.com/aziz-2311) — M4
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the module ownership and branch map.
 
 ## Hardware modules
 
