@@ -16,11 +16,11 @@ The integrated source tree is the run target: all modules are brought together b
 ## Contributors
 
 - [Youssef Karoud](https://github.com/youssefkaroud) — M1, bridge integration, and Wokwi skeleton
-- Hazem Ben Ali — M2
+- [Hazem Ben Ali](https://github.com/Hazembn) — M2
 - [Mouadh Chebbi](https://github.com/MouadhChebbi) — M3
-- [Mohamed Aziz Bejawi](https://github.com/aziz-2311) — M4
+- [Mohamed Aziz Bejawi](https://github.com/aziz23-11) — M4
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the module ownership and branch map.
+See [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for team-confirmed roles and profile links, and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the branch map and contribution workflow.
 
 ## Hardware modules
 

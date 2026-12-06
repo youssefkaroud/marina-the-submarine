@@ -8,15 +8,15 @@
 | Branch | Scope / owner |
 |---|---|
 | `module/m1-youssefkaroud` | M1 — Youssef Karoud |
-| `module/m2-hazem-ben-ali` | M2 — Hazem Ben Ali |
+| `module/m2-hazem-ben-ali` | M2 — [Hazem Ben Ali](https://github.com/Hazembn) |
 | `module/m3-mouadh-chebbi` | M3 — [Mouadh Chebbi](https://github.com/MouadhChebbi) |
-| `module/m4-aziz-2311` | M4 — Mohamed Aziz Bejawi (`@aziz-2311`) |
+| `module/m4-aziz-2311` | M4 — [Mohamed Aziz Bejawi](https://github.com/aziz23-11) |
 | `integration/bridges-youssefkaroud` | MQTT bridge code — Youssef Karoud |
 | `wokwi/youssefkaroud` | Wokwi code skeleton — Youssef Karoud |
 
 - The current contract uses modules M1–M4. A prior reference to M0/M5 is not mapped to these IDs here.
 - Work branches are for contribution and review, not standalone releases. Merge reviewed work into `main`; do not remove modules from `main` after integration.
-- Create the branches from the initial import commit when the Git repository is initialized. Branch creation alone is not evidence of a contribution; keep commit authorship truthful.
+- The repository is initialized. Current module branches are scaffolds pointing to the imported baseline; branch existence alone is not evidence of contribution. Contributors should commit from their own accounts; do not manufacture commit history.
 
 ## Integration contract
 
